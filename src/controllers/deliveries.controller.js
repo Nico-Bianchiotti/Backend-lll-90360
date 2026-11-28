@@ -46,6 +46,20 @@ class DeliveriesController {
       next(error);
     }
   }
+
+  // POST /api/deliveries/:id/proofs (multipart/form-data: proof + documentType opcional)
+  async addProof(req, res, next) {
+    try {
+      const result = await deliveriesService.addProof(req.params.id, req.file, req.body?.documentType);
+      res.status(HTTP_STATUS.CREATED).json({
+        status: 'success',
+        message: 'Comprobante asociado a la entrega',
+        payload: result
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export default new DeliveriesController();

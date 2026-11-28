@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import deliveriesRepository from '../repositories/deliveries.repository.js';
 import ordersRepository from '../repositories/orders.repository.js';
 import usersRepository from '../repositories/users.repository.js';
+import filesService from './files.service.js';
 import {
   RequestValidationError,
   OrderNotFoundError,
@@ -14,7 +15,7 @@ import {
   DeliveryStatusLockedError
 } from '../errors/customErrors.js';
 import { assertValidId } from '../utils/validators.js';
-import { USER_ROLES, DELIVERY_STATUS } from '../constants/index.js';
+import { USER_ROLES, DELIVERY_STATUS, PROOF_TYPES, UPLOADS } from '../constants/index.js';
 import { logger } from '../config/logger.js';
 
 // Estados finales: una entrega completada o cancelada ya no cambia.
@@ -30,10 +31,11 @@ const STATUSES_WITH_COURIER = Object.freeze([
 const generateTrackingCode = () => `SN-${randomBytes(5).toString('hex').toUpperCase()}`;
 
 export class DeliveriesService {
-  constructor({ deliveries, orders, users }) {
+  constructor({ deliveries, orders, users, files }) {
     this.deliveriesRepository = deliveries;
     this.ordersRepository = orders;
     this.usersRepository = users;
+    this.files = files;
   }
 
   // Regla: solo un usuario existente con rol repartidor puede hacer entregas.
@@ -147,10 +149,45 @@ export class DeliveriesService {
     logger.info(`Entrega ${id}: repartidor asignado`, { courierId: String(courierId) });
     return updated;
   }
+
+  // Asocia un comprobante (remito firmado, firma, foto del paquete) a la entrega.
+  // Si no se indica el tipo, se toma como comprobante de entrega (delivery_receipt).
+  async addProof(id, file, documentType) {
+    let filePath = file?.path;
+    try {
+      this.files.assertFilePresent(file, UPLOADS.FIELDS.DELIVERY_PROOF);
+      const type = this.files.resolveDocumentType(documentType, PROOF_TYPES, PROOF_TYPES.DELIVERY_RECEIPT);
+      await this.files.assertContentMatchesType(file);
+
+      // Valida que la entrega exista (404 si no)
+      await this.getById(id);
+
+      const stored = await this.files.store(file, UPLOADS.FOLDERS.DELIVERY_PROOFS);
+      filePath = stored.path;
+
+      const updated = await this.deliveriesRepository.addProof(id, { ...stored, documentType: type, uploadedAt: new Date() });
+      if (!updated) {
+        throw new DeliveryNotFoundError();
+      }
+
+      const proof = updated.proofs.at(-1);
+      logger.info(`Comprobante asociado a la entrega ${id}`, {
+        documentType: type,
+        trackingCode: updated.trackingCode,
+        fileName: proof.fileName,
+        size: proof.size
+      });
+      return { proof, delivery: updated };
+    } catch (error) {
+      await this.files.discard(filePath);
+      throw error;
+    }
+  }
 }
 
 export default new DeliveriesService({
   deliveries: deliveriesRepository,
   orders: ordersRepository,
-  users: usersRepository
+  users: usersRepository,
+  files: filesService
 });

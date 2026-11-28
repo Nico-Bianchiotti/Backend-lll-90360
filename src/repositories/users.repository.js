@@ -47,6 +47,14 @@ class UsersRepository {
     return User.findByIdAndDelete(id).select(PUBLIC_FIELDS).lean();
   }
 
+  // Agrega los metadatos de un documento al usuario y devuelve el usuario actualizado
+  async addDocument(id, document) {
+    if (!mongoose.isValidObjectId(id)) return null;
+    return User.findByIdAndUpdate(id, { $push: { documents: document } }, { new: true, runValidators: true })
+      .select(PUBLIC_FIELDS)
+      .lean();
+  }
+
   // Indica si hay conexión activa con la base (1 = conectado)
   isAvailable() {
     return mongoose.connection.readyState === 1;

@@ -30,10 +30,16 @@ if (!VALID_ENVIRONMENTS.includes(process.env.NODE_ENV)) {
   );
 }
 
+// Carpeta donde se guardan los archivos subidos (opcional).
+// En testing se usa una carpeta aparte para no mezclar archivos de prueba con los reales.
+const DEFAULT_UPLOADS_DIR = process.env.NODE_ENV === 'test' ? 'uploads-test' : 'uploads';
+const uploadsDir = (process.env.UPLOADS_DIR?.trim() || DEFAULT_UPLOADS_DIR).replace(/\\/g, '/');
+
 export const config = Object.freeze({
   port,
   mongoUri: process.env.MONGODB_URI,
   nodeEnv: process.env.NODE_ENV,
   isProduction: process.env.NODE_ENV === 'production',
-  shippingApiKey: process.env.SHIPPING_API_KEY
+  shippingApiKey: process.env.SHIPPING_API_KEY,
+  uploadsDir
 });

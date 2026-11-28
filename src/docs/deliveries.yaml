@@ -304,3 +304,114 @@ paths:
                 message: La entrega está en estado "cancelled" y ya no puede modificarse
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/deliveries/{id}/proofs:
+    parameters:
+    - $ref: '#/components/parameters/IdParam'
+    post:
+      tags:
+      - Deliveries
+      summary: Asociar un comprobante a la entrega
+      description: |
+        Sube un comprobante (remito firmado, firma del destinatario o foto del paquete) y lo asocia a la entrega.
+        El archivo se guarda en `uploads/deliveries/proofs` y en la base quedan solo sus metadatos, dentro de `proofs` de la entrega.
+
+        - **Campo del archivo:** `proof` (uno solo por solicitud).
+        - **Formatos aceptados:** PDF, JPG y PNG. **Tamaño máximo:** 5 MB.
+        - **Campo opcional:** `documentType` (`delivery_receipt`, `recipient_signature` o `package_photo`). Si no se envía, se usa `delivery_receipt`.
+
+        Si la carga falla por cualquier motivo, el archivo recibido se borra.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [proof]
+              properties:
+                proof:
+                  type: string
+                  format: binary
+                  description: Archivo PDF, JPG o PNG de hasta 5 MB.
+                documentType:
+                  type: string
+                  enum: [delivery_receipt, recipient_signature, package_photo]
+                  default: delivery_receipt
+                  description: '`delivery_receipt` (remito firmado), `recipient_signature` (firma del destinatario) o `package_photo` (foto del paquete entregado).'
+            encoding:
+              proof:
+                contentType: application/pdf, image/jpeg, image/png
+      responses:
+        '201':
+          description: Comprobante asociado. Devuelve sus metadatos y la entrega actualizada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  message:
+                    type: string
+                    example: Comprobante asociado a la entrega
+                  payload:
+                    type: object
+                    properties:
+                      proof:
+                        $ref: '#/components/schemas/DeliveryProof'
+                      delivery:
+                        $ref: '#/components/schemas/Delivery'
+        '400':
+          description: 'Solicitud inválida: falta el archivo (`FILE_REQUIRED`), se envió en otro campo (`UNEXPECTED_FILE_FIELD`), el tipo de comprobante no existe (`INVALID_DOCUMENT_TYPE`) o el ID tiene formato inválido (`INVALID_ID`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                faltaArchivo:
+                  summary: No se envió el archivo
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: FILE_REQUIRED
+                    message: Se debe enviar un archivo en el campo "proof" (multipart/form-data)
+                campoIncorrecto:
+                  summary: El archivo se envió en otro campo
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: UNEXPECTED_FILE_FIELD
+                    message: El archivo se envió en el campo "file", pero se esperaba en "proof"
+                tipoInvalido:
+                  summary: documentType inexistente
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_DOCUMENT_TYPE
+                    message: 'El tipo de documento "identity" no es válido. Valores permitidos: delivery_receipt, recipient_signature, package_photo'
+                idInvalido:
+                  summary: ID con formato inválido
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_ID
+                    message: El valor "abc" no es un ID válido para el campo "id" (se esperan 24 caracteres hexadecimales)
+        '404':
+          description: La entrega no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                statusCode: 404
+                error: DELIVERY_NOT_FOUND
+                message: La entrega solicitada no existe
+        '413':
+          $ref: '#/components/responses/FileTooLarge'
+        '415':
+          $ref: '#/components/responses/InvalidFileType'
+        '500':
+          $ref: '#/components/responses/FileUploadFailed'
+        '503':
+          $ref: '#/components/responses/DatabaseUnavailable'

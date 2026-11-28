@@ -79,13 +79,9 @@ components:
           example: user
         documents:
           type: array
+          description: Metadatos de los documentos cargados (el archivo queda en el servidor, no en la base).
           items:
-            type: object
-            properties:
-              name:
-                type: string
-              reference:
-                type: string
+            $ref: '#/components/schemas/UserDocument'
         createdAt:
           type: string
           format: date-time
@@ -361,6 +357,11 @@ components:
           format: date-time
           nullable: true
           description: Se completa cuando la entrega pasa a `delivered`.
+        proofs:
+          type: array
+          description: Metadatos de los comprobantes asociados (el archivo queda en el servidor, no en la base).
+          items:
+            $ref: '#/components/schemas/DeliveryProof'
         createdAt:
           type: string
           format: date-time
@@ -403,6 +404,55 @@ components:
           example: 652f1c2b9b1e8a001234567c
 
     # ---------- Mocks ----------
+    # ---------- Archivos ----------
+    FileMetadata:
+      type: object
+      description: Metadatos de un archivo subido. En MongoDB se guarda solo esta información; el archivo queda en la carpeta `uploads` del servidor.
+      properties:
+        _id:
+          type: string
+          example: 6b0aec58d476047e93fbf060
+        originalName:
+          type: string
+          description: Nombre con el que se subió el archivo.
+          example: dni-frente.pdf
+        fileName:
+          type: string
+          description: 'Nombre generado por la API: `<id de la entidad>-<timestamp>-<aleatorio>.<extensión>`.'
+          example: 652f1c2b9b1e8a0012345678-1764331196000-a1b2c3d4.pdf
+        path:
+          type: string
+          description: Ruta del archivo en el servidor.
+          example: uploads/users/documents/652f1c2b9b1e8a0012345678-1764331196000-a1b2c3d4.pdf
+        mimeType:
+          type: string
+          enum: [application/pdf, image/jpeg, image/png]
+          example: application/pdf
+        size:
+          type: integer
+          description: Tamaño en bytes.
+          example: 184320
+        uploadedAt:
+          type: string
+          format: date-time
+    UserDocument:
+      allOf:
+        - $ref: '#/components/schemas/FileMetadata'
+        - type: object
+          properties:
+            documentType:
+              type: string
+              enum: [identity, driver_license, proof_of_address]
+              example: identity
+    DeliveryProof:
+      allOf:
+        - $ref: '#/components/schemas/FileMetadata'
+        - type: object
+          properties:
+            documentType:
+              type: string
+              enum: [delivery_receipt, recipient_signature, package_photo]
+              example: delivery_receipt
     MockUser:
       type: object
       description: Usuario simulado (no existe en la base). Sin contraseña.
@@ -554,3 +604,46 @@ components:
                 statusCode: 400
                 error: MOCK_QUANTITY_OUT_OF_RANGE
                 message: 'El parámetro "qty" debe estar entre 1 y 100 (valor recibido: 500)'
+    FileTooLarge:
+      description: El archivo supera el tamaño máximo (5 MB).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: error
+            statusCode: 413
+            error: FILE_TOO_LARGE
+            message: El archivo supera el tamaño máximo permitido (5 MB)
+    InvalidFileType:
+      description: 'Formato no permitido. Se aceptan PDF, JPG y PNG: se controla el tipo MIME, la extensión y el contenido real del archivo.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            formatoNoPermitido:
+              summary: Formato no permitido
+              value:
+                status: error
+                statusCode: 415
+                error: INVALID_FILE_TYPE
+                message: 'El archivo "notas.txt" (text/plain) no está permitido. Formatos aceptados: .pdf, .jpg, .jpeg, .png'
+            contenidoFalso:
+              summary: El contenido no corresponde al formato (por ejemplo, un .exe renombrado a .pdf)
+              value:
+                status: error
+                statusCode: 415
+                error: INVALID_FILE_TYPE
+                message: 'El contenido del archivo "dni.pdf" no corresponde a su formato declarado. Formatos aceptados: .pdf, .jpg, .jpeg, .png'
+    FileUploadFailed:
+      description: Error inesperado (`INTERNAL_ERROR`) o el servidor no pudo guardar el archivo en el disco (`FILE_SAVE_ERROR`). El detalle técnico queda solo en el log.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: error
+            statusCode: 500
+            error: FILE_SAVE_ERROR
+            message: No se pudo guardar el archivo. Intentá de nuevo más tarde

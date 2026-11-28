@@ -42,6 +42,14 @@ export const ERRORS = Object.freeze({
   DELIVERY_COURIER_REQUIRED: { statusCode: HTTP_STATUS.CONFLICT, message: 'La entrega necesita un repartidor asignado para pasar a ese estado' },
   DELIVERY_STATUS_LOCKED: { statusCode: HTTP_STATUS.CONFLICT, message: 'La entrega ya fue completada o cancelada y no puede modificarse' },
 
+  // Archivos
+  FILE_REQUIRED: { statusCode: HTTP_STATUS.BAD_REQUEST, message: 'Se debe enviar un archivo' },
+  INVALID_FILE_TYPE: { statusCode: HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE, message: 'El tipo de archivo no está permitido' },
+  FILE_TOO_LARGE: { statusCode: HTTP_STATUS.PAYLOAD_TOO_LARGE, message: 'El archivo supera el tamaño máximo permitido' },
+  UNEXPECTED_FILE_FIELD: { statusCode: HTTP_STATUS.BAD_REQUEST, message: 'El archivo no se envió en el campo esperado' },
+  INVALID_DOCUMENT_TYPE: { statusCode: HTTP_STATUS.BAD_REQUEST, message: 'El tipo de documento indicado no es válido' },
+  FILE_SAVE_ERROR: { statusCode: HTTP_STATUS.INTERNAL_SERVER_ERROR, message: 'No se pudo guardar el archivo. Intentá de nuevo más tarde' },
+
   // Mocks
   INVALID_MOCK_QUANTITY: { statusCode: HTTP_STATUS.BAD_REQUEST, message: 'La cantidad de datos a generar debe ser un número entero' },
   NEGATIVE_MOCK_QUANTITY: { statusCode: HTTP_STATUS.BAD_REQUEST, message: 'La cantidad de datos a generar no puede ser negativa' },

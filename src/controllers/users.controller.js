@@ -46,6 +46,20 @@ class UsersController {
       next(error);
     }
   }
+
+  // POST /api/users/:id/documents (multipart/form-data: document + documentType)
+  async uploadDocument(req, res, next) {
+    try {
+      const result = await usersService.uploadDocument(req.params.id, req.file, req.body?.documentType);
+      res.status(HTTP_STATUS.CREATED).json({
+        status: 'success',
+        message: 'Documento cargado correctamente',
+        payload: result
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export default new UsersController();

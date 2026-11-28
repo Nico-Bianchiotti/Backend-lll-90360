@@ -27,6 +27,7 @@ API de ShipNow con Node.js, Express y MongoDB, organizada en una arquitectura po
    | `MONGODB_URI` | Cadena de conexión a MongoDB | `mongodb://localhost:27017/shipnow` |
    | `NODE_ENV` | Entorno: `development`, `production` o `test` | `development` |
    | `SHIPPING_API_KEY` | API key del servicio de envíos | `una_clave` |
+   | `UPLOADS_DIR` | *(Opcional)* Carpeta de los archivos subidos | `uploads` (valor por defecto) |
 
 3. Levantar el servidor:
 
@@ -55,12 +56,13 @@ src/
 │   ├── env.config.js      # Único lugar que lee process.env; valida las variables al arrancar
 │   ├── logger.js          # Logger centralizado (Winston): niveles, formato, consola, archivos y rotación
 │   ├── swagger.js         # Configuración de Swagger/OpenAPI y montaje de /api/docs
+│   ├── upload.config.js   # Configuración centralizada de Multer: carpetas, nombres, tipos y tamaño máximo
 │   └── db.js              # Conexión a MongoDB
 ├── constants/
 │   └── index.js           # Roles, estados, prioridades, tarifas, parámetros de mocks y status HTTP (Object.freeze)
-├── models/                # Schemas de Mongoose: User, Product, Order y Delivery
+├── models/                # Schemas de Mongoose: User, Product, Order, Delivery y metadatos de archivos
 ├── mocks/                 # Generadores de datos falsos con Faker (forma de cada modelo)
-├── repositories/          # Único lugar que usa los modelos de Mongoose
+├── repositories/          # Único lugar que usa los modelos de Mongoose (y files.repository.js, el único que toca el disco)
 ├── services/              # Reglas de negocio
 ├── controllers/           # Entrada HTTP: lee req, llama al service, arma res
 ├── routes/                # Conectan cada path con su método del controller
@@ -70,7 +72,8 @@ src/
 │   └── customErrors.js    # AppError y los errores del dominio (UserNotFoundError, etc.)
 ├── middlewares/
 │   ├── errorHandler.js    # Middleware global: única salida de las respuestas de error (y las registra en el log)
-│   └── httpLogger.js      # Registra cada petición HTTP con su status y duración
+│   ├── httpLogger.js      # Registra cada petición HTTP con su status y duración
+│   └── uploadFile.js      # Recibe un archivo con Multer y traduce sus errores al diccionario
 ├── utils/
 │   └── emailProvider.js   # Proveedor de email simulado
 ├── app.js                 # Arma la app de Express
@@ -78,6 +81,7 @@ src/
 
 tests/                     # Suite de tests funcionales (Mocha + Chai + Supertest), un archivo por módulo
 logs/                      # Archivos de log generados (ignorados en Git, salvo .gitkeep)
+uploads/                   # Archivos subidos por los usuarios (se crea al arrancar, ignorada en Git)
 ```
 
 ## Endpoints
@@ -88,6 +92,7 @@ logs/                      # Archivos de log generados (ignorados en Git, salvo 
 | GET | `/api/users` | Listar usuarios |
 | POST | `/api/users` | Crear usuario |
 | GET / PUT / DELETE | `/api/users/:id` | Obtener / actualizar / eliminar usuario |
+| POST | `/api/users/:id/documents` | Cargar un documento del usuario (multipart/form-data, ver [Carga de archivos](#carga-de-archivos-multer)) |
 | GET | `/api/products` | Listar productos con stock (`?all=true` incluye los que no tienen) |
 | POST | `/api/products` | Crear producto |
 | GET / PUT / DELETE | `/api/products/:id` | Obtener / actualizar / eliminar producto |
@@ -101,6 +106,7 @@ logs/                      # Archivos de log generados (ignorados en Git, salvo 
 | GET | `/api/deliveries/:id` | Obtener una entrega |
 | PATCH | `/api/deliveries/:id/status` | Cambiar el estado de una entrega (`{ "status": "in_transit" }`) |
 | PATCH | `/api/deliveries/:id/courier` | Asignar repartidor a una entrega (`{ "courier": "ID" }`) |
+| POST | `/api/deliveries/:id/proofs` | Asociar un comprobante a la entrega (multipart/form-data) |
 | — | `/api/mocks/...` | Datos simulados y carga de datos de prueba (ver abajo) |
 | GET | `/api/docs` | Documentación interactiva (Swagger UI). El JSON de la especificación está en `/api/docs.json` |
 | GET | `/api/loggerTest` | Herramienta interna: genera un log de cada nivel (ver [Logging](#logging-y-monitoreo)) |
@@ -328,6 +334,12 @@ En los errores 500 el detalle técnico (stack, mensaje original) va **solo al lo
 | `NEGATIVE_MOCK_QUANTITY` | 400 | La cantidad de mocks es negativa |
 | `MOCK_QUANTITY_OUT_OF_RANGE` | 400 | La cantidad de mocks está fuera del rango (1 a 100; 0 a 100 para `couriers` y `orders` del escenario) |
 | `MOCK_SEED_FAILED` | 500 | Falló la carga de datos de prueba en MongoDB |
+| `FILE_REQUIRED` | 400 | No se envió el archivo |
+| `UNEXPECTED_FILE_FIELD` | 400 | El archivo se envió en otro campo, o se enviaron varios |
+| `INVALID_DOCUMENT_TYPE` | 400 | El tipo de documento o de comprobante no existe |
+| `FILE_TOO_LARGE` | 413 | El archivo supera los 5 MB |
+| `INVALID_FILE_TYPE` | 415 | Formato no permitido, o el contenido no corresponde al formato declarado |
+| `FILE_SAVE_ERROR` | 500 | El servidor no pudo guardar el archivo en el disco |
 
 ### Fallas durante la carga de mocks en MongoDB
 
@@ -512,6 +524,11 @@ Los archivos generados por la aplicación no se suben al repositorio. Solo se ve
 | Entrega creada / cambio de estado / repartidor asignado | `info` | `services/deliveries.service.js` |
 | Entrega creada sin repartidor | `warning` | `services/deliveries.service.js` |
 | Usuario o producto creado | `info` | `services/users.service.js`, `services/products.service.js` |
+| Documento de usuario cargado | `info` | `services/users.service.js` |
+| Comprobante asociado a una entrega | `info` | `services/deliveries.service.js` |
+| Intento de subir un tipo de archivo no permitido | `warning` | `config/upload.config.js`, `services/files.service.js` |
+| Carga rechazada (falta el archivo, tipo inválido, tamaño, entidad inexistente) | `warning` | `middlewares/errorHandler.js` |
+| Error al guardar un archivo en el disco | `error` | `middlewares/errorHandler.js` |
 
 ## Documentación de la API (Swagger)
 
@@ -530,14 +547,14 @@ La API está documentada con **OpenAPI 3** y se puede consultar y probar desde e
 
 ### Qué está documentado
 
-La documentación está agrupada por tags. Están documentados **todos** los endpoints de la API (30 operaciones):
+La documentación está agrupada por tags. Están documentados **todos** los endpoints de la API (32 operaciones):
 
 | Tag | Endpoints | Qué cubre |
 | --- | --- | --- |
-| **Users** | 5 | Alta, consulta, edición y baja de clientes y repartidores |
+| **Users** | 6 | Alta, consulta, edición y baja de clientes y repartidores; carga de documentos |
 | **Products** | 6 | CRUD de productos y cotización de envío |
 | **Orders** | 4 | Crear, listar, consultar y cambiar el estado de pedidos |
-| **Deliveries** | 5 | Crear la entrega de un pedido, listar, consultar, cambiar estado y asignar repartidor |
+| **Deliveries** | 6 | Crear la entrega de un pedido, listar, consultar, cambiar estado, asignar repartidor y asociar comprobantes |
 | **Mocks** | 8 | Datos simulados (sin guardar), carga de datos de prueba en MongoDB y limpieza |
 | **Logger** | 1 | `GET /api/loggerTest`: herramienta de validación del logger, no es una funcionalidad de negocio |
 | **Health** | 1 | Estado del servidor |
@@ -552,6 +569,7 @@ Están definidos en `src/docs/components.yaml` y se ven al final de Swagger UI, 
 - **Entidades:** `User`, `Product`, `Order`, `OrderItem`, `Address`, `Delivery`.
 - **Bodies de entrada:** `UserInput`, `UserUpdate`, `ProductInput`, `OrderInput`, `OrderStatusInput`, `DeliveryInput`, `DeliveryStatusInput`, `DeliveryCourierInput`, `MockScenarioInput`.
 - **Mocks:** `MockUser`, `MockOrder`, `MockDelivery`.
+- **Archivos:** `FileMetadata`, `UserDocument`, `DeliveryProof`.
 
 ### Cómo está organizado
 
@@ -601,9 +619,133 @@ Están definidos en `src/docs/components.yaml` y se ven al final de Swagger UI, 
 - Una entrega `delivered` o `cancelled` ya no se puede modificar.
 - El código de seguimiento (`trackingCode`) lo genera la API.
 
+## Carga de archivos (Multer)
+
+La API permite subir **documentos de usuarios** (DNI, licencia de conducir, comprobante de domicilio) y **comprobantes de entrega** (remito firmado, firma del destinatario, foto del paquete). Los archivos se reciben como `multipart/form-data` con [Multer](https://github.com/expressjs/multer), se validan, se guardan en carpetas del servidor y quedan asociados a su entidad: en MongoDB se guardan **solo los metadatos**, nunca el archivo.
+
+### Endpoints
+
+| Método | Ruta | Campo del archivo | Campos adicionales | Entidad |
+| --- | --- | --- | --- | --- |
+| POST | `/api/users/:id/documents` | `document` | `documentType` (**obligatorio**): `identity`, `driver_license` o `proof_of_address` | Usuario → `documents` |
+| POST | `/api/deliveries/:id/proofs` | `proof` | `documentType` (opcional, por defecto `delivery_receipt`): `delivery_receipt`, `recipient_signature` o `package_photo` | Entrega → `proofs` |
+
+- **Formatos aceptados:** PDF, JPG y PNG. **Tamaño máximo:** 5 MB. **Un archivo** por solicitud.
+- Ambos responden `201` con los metadatos del archivo y la entidad actualizada:
+
+```json
+{
+  "status": "success",
+  "message": "Documento cargado correctamente",
+  "payload": {
+    "document": {
+      "_id": "6b0aecc642d19f2799a938a6",
+      "originalName": "licencia.pdf",
+      "fileName": "6b0aecbaf8d24ebbf2655f21-1795878086528-6b7e6e7f.pdf",
+      "path": "uploads/users/licenses/6b0aecbaf8d24ebbf2655f21-1795878086528-6b7e6e7f.pdf",
+      "mimeType": "application/pdf",
+      "size": 184320,
+      "documentType": "driver_license",
+      "uploadedAt": "2026-11-28T15:01:26.536Z"
+    },
+    "user": { "_id": "6b0aecbaf8d24ebbf2655f21", "firstName": "Ana", "documents": [ "..." ] }
+  }
+}
+```
+
+### Cómo probarlo
+
+Desde **Swagger** (`/api/docs`): abrir el endpoint, **Try it out**, pegar el ID, elegir el archivo con **Choose File** y el tipo en el desplegable.
+
+Desde **Postman**: método `POST`, pestaña **Body → form-data**; agregar la clave `document` (o `proof`) de tipo **File** con el archivo, y la clave `documentType` de tipo **Text**.
+
+Con **curl**:
+
+```bash
+curl -X POST http://localhost:8080/api/users/<ID>/documents -F "documentType=identity" -F "document=@dni.pdf"
+curl -X POST http://localhost:8080/api/deliveries/<ID>/proofs -F "proof=@firma.png"
+```
+
+### Estructura de carpetas
+
+```
+uploads/                    # Definida en UPLOADS_DIR (por defecto "uploads"); en testing es "uploads-test"
+├── tmp/                    # Archivos recién recibidos, todavía sin validar
+├── users/
+│   ├── documents/          # DNI y comprobantes de domicilio
+│   └── licenses/           # Licencias de conducir
+└── deliveries/
+    └── proofs/             # Comprobantes de entrega
+```
+
+Las carpetas se crean solas al arrancar el servidor. `uploads/` y `uploads-test/` están en el **`.gitignore`**: los archivos subidos nunca van al repositorio. Tampoco se sirven como archivos públicos, porque son documentos personales.
+
+### Configuración centralizada
+
+Toda la configuración de Multer está en **`src/config/upload.config.js`**; los routers no configuran nada, solo usan el middleware:
+
+```js
+router.post('/:id/documents', uploadFile(UPLOADS.FIELDS.USER_DOCUMENT), usersController.uploadDocument);
+```
+
+| Qué | Cómo |
+| --- | --- |
+| **Dónde se guarda** | Primero en `uploads/tmp`. El service lo mueve a su carpeta final recién cuando la entidad existe y los datos son válidos |
+| **Cómo se nombra** | `<id de la entidad>-<timestamp>-<aleatorio>.<extensión>`. Nunca se usa el nombre original (se guarda solo como metadato) |
+| **Tipos aceptados** | El tipo MIME tiene que ser PDF, JPG o PNG **y** la extensión tiene que corresponder. Además, el service lee los primeros bytes del archivo para verificar que el contenido sea realmente de ese formato (un `.exe` renombrado a `.pdf` se rechaza) |
+| **Tamaño máximo** | 5 MB (`UPLOADS.MAX_FILE_SIZE` en `constants/index.js`) |
+| **Errores de carga** | `src/middlewares/uploadFile.js` traduce los errores de Multer (`LIMIT_FILE_SIZE`, `LIMIT_UNEXPECTED_FILE`...) a errores del diccionario |
+
+Los tipos de documento, los campos, las carpetas y los formatos permitidos son constantes en `src/constants/index.js` (`USER_DOCUMENT_TYPES`, `PROOF_TYPES` y `UPLOADS`).
+
+### Cómo se reparte en las capas
+
+```
+Router  →  uploadFile (Multer)  →  Controller  →  Service  →  Repository
+               deja el archivo        lee req.file    valida, verifica la      users / deliveries: guardan los metadatos
+               en uploads/tmp         y req.body      entidad y decide la      files: mueve y borra archivos en el disco
+                                                      carpeta
+```
+
+1. **Multer** recibe el archivo, controla tipo, tamaño y campo, y lo deja en `uploads/tmp`.
+2. **El service** (`uploadDocument` en usuarios, `addProof` en entregas) valida que haya archivo, el tipo de documento y el contenido real; verifica que la entidad exista; mueve el archivo a su carpeta y guarda los metadatos con `$push`.
+3. **Si algo falla en cualquier paso, el archivo se borra**. Nunca queda un archivo en el servidor sin estar asociado a una entidad. Lo mismo al eliminar un usuario: sus documentos se borran del disco.
+
+`src/services/files.service.js` tiene las reglas comunes a cualquier carga, y `src/repositories/files.repository.js` es el único lugar que usa el sistema de archivos (si mañana los archivos pasan a la nube, solo cambia ese repositorio).
+
+### Qué se guarda en la base
+
+Solo metadatos (schema compartido en `src/models/fileMetadata.schema.js`):
+
+| Campo | Ejemplo |
+| --- | --- |
+| `originalName` | `licencia.pdf` |
+| `fileName` | `6b0aecbaf8d24ebbf2655f21-1795878086528-6b7e6e7f.pdf` |
+| `path` | `uploads/users/licenses/6b0aecbaf8d24ebbf2655f21-1795878086528-6b7e6e7f.pdf` |
+| `mimeType` | `application/pdf` |
+| `size` | `184320` (bytes) |
+| `documentType` | `driver_license` |
+| `uploadedAt` | `2026-11-28T15:01:26.536Z` |
+
+### Errores
+
+Todos responden con el formato general de la API (`{ status: "error", statusCode, error, message }`):
+
+| Caso | Código | Status |
+| --- | --- | --- |
+| No se envió el archivo | `FILE_REQUIRED` | 400 |
+| El archivo vino en otro campo (o vinieron varios) | `UNEXPECTED_FILE_FIELD` | 400 |
+| Falta `documentType` (documentos de usuario) | `VALIDATION_ERROR` | 400 |
+| `documentType` inexistente | `INVALID_DOCUMENT_TYPE` | 400 |
+| ID con formato inválido | `INVALID_ID` | 400 |
+| El usuario o la entrega no existen | `USER_NOT_FOUND` / `DELIVERY_NOT_FOUND` | 404 |
+| Más de 5 MB | `FILE_TOO_LARGE` | 413 |
+| Formato no permitido o contenido falso | `INVALID_FILE_TYPE` | 415 |
+| No se pudo guardar en el disco | `FILE_SAVE_ERROR` | 500 |
+
 ## Testing
 
-La API tiene una suite de **62 tests funcionales automatizados** que prueban los endpoints de punta a punta: hacen peticiones HTTP reales a la app y verifican el status, la estructura del body y el formato de error. Cubren un caso exitoso y al menos uno de error por cada endpoint, y todos los módulos documentados en Swagger (usuarios, pedidos, entregas, productos, mocks y logger), incluido el `400 INVALID_ID` ante IDs con formato inválido.
+La API tiene una suite de **81 tests funcionales automatizados** que prueban los endpoints de punta a punta: hacen peticiones HTTP reales a la app y verifican el status, la estructura del body y el formato de error. Cubren un caso exitoso y al menos uno de error por cada endpoint, y todos los módulos documentados en Swagger (usuarios, pedidos, entregas, productos, mocks, logger y carga de archivos), incluido el `400 INVALID_ID` ante IDs con formato inválido.
 
 ### Herramientas
 
@@ -662,6 +804,7 @@ tests/
 ├── helpers/
 │   ├── api.js            # Cliente de Supertest y validaciones comunes (formato de éxito y de error)
 │   ├── db.js             # Limpieza de la base de testing
+│   ├── files.js          # Archivos de prueba en memoria (PDF, PNG), limpieza de uploads-test y captura de logs
 │   └── fixtures.js       # Datos de prueba controlados (clientes, repartidores, pedidos, entregas y productos)
 ├── users.test.js
 ├── orders.test.js
@@ -669,6 +812,7 @@ tests/
 ├── products.test.js
 ├── mocks.test.js
 ├── logger.test.js
+├── uploads.test.js
 ├── docs.test.js
 └── errors.test.js
 ```
@@ -691,7 +835,8 @@ La app de Express (`src/app.js`) está separada del levantamiento del servidor (
 | `products.test.js` | 14 | Listado con y sin stock; alta con estado calculado según el stock; consulta; edición; baja; cotización de envío | Datos incompletos (400); precio inválido (400 `INVALID_PRICE`); código repetido (409); estado inválido (400); producto inexistente (404); ID inválido (400 `INVALID_ID`) |
 | `mocks.test.js` | 5 | Usuarios y pedidos simulados (forma, roles, estados, prioridades y total válidos, sin guardarse); carga de usuarios de prueba en MongoDB | Cantidad negativa → 400 `NEGATIVE_MOCK_QUANTITY`; cantidad no numérica → 400 `INVALID_MOCK_QUANTITY` |
 | `logger.test.js` | 1 | `GET /api/loggerTest` responde los seis niveles y la configuración del entorno | — |
-| `docs.test.js` | 2 | Swagger UI abre en `/api/docs`; `/api/docs.json` tiene la información general, los tags y los schemas | — |
+| `uploads.test.js` | 18 | Carga de un documento (archivo en su carpeta, solo metadatos en la base); licencia en `users/licenses`; comprobante de entrega con tipo por defecto y con tipo indicado; el logger registra la carga y el intento de tipo no permitido; al borrar un usuario se borran sus archivos | Falta el archivo → 400 `FILE_REQUIRED`; tipo de documento inválido → 400 `INVALID_DOCUMENT_TYPE`; falta el tipo → 400 `VALIDATION_ERROR`; usuario o entrega inexistente → 404; ID inválido → 400 `INVALID_ID`; formato no permitido o contenido falso → 415 `INVALID_FILE_TYPE`; más de 5 MB → 413 `FILE_TOO_LARGE`; campo incorrecto → 400 `UNEXPECTED_FILE_FIELD`. En cada error se verifica que no quede ningún archivo guardado |
+| `docs.test.js` | 3 | Swagger UI abre en `/api/docs`; `/api/docs.json` tiene la información general, los tags y los schemas; los endpoints de carga están documentados como multipart/form-data | — |
 | `errors.test.js` | 1 | — | Ruta inexistente → 404 `ROUTE_NOT_FOUND` |
 
 Cada test valida el **status HTTP** y la **estructura del body**: las respuestas exitosas tienen `{ status: "success", payload }` con las propiedades esperadas, y los errores tienen exactamente `{ status: "error", statusCode, error, message }` con el código del diccionario de errores. Son los mismos códigos que documenta Swagger para cada caso, así que cada comportamiento documentado de estos módulos tiene su test.

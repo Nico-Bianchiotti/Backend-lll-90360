@@ -50,6 +50,16 @@ class DeliveriesRepository {
       .lean();
   }
 
+  // Agrega los metadatos de un comprobante a la entrega y devuelve la entrega actualizada
+  async addProof(id, proof) {
+    if (!mongoose.isValidObjectId(id)) return null;
+    return Delivery.findByIdAndUpdate(id, { $push: { proofs: proof } }, { new: true, runValidators: true })
+      .select(PUBLIC_FIELDS)
+      .populate('order', ORDER_PUBLIC_FIELDS)
+      .populate('courier', COURIER_PUBLIC_FIELDS)
+      .lean();
+  }
+
   async insertMany(deliveries) {
     const created = await Delivery.insertMany(deliveries);
     return created.map((delivery) => delivery.toObject({ versionKey: false }));

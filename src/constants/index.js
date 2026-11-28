@@ -48,6 +48,47 @@ export const MOCKS = Object.freeze({
   SCENARIO_DEFAULTS: Object.freeze({ users: 5, couriers: 2, orders: 10 })
 });
 
+// ---------- Carga de archivos ----------
+
+// Tipos de documento que puede tener un usuario
+export const USER_DOCUMENT_TYPES = Object.freeze({
+  IDENTITY: 'identity',
+  DRIVER_LICENSE: 'driver_license',
+  PROOF_OF_ADDRESS: 'proof_of_address'
+});
+
+// Tipos de comprobante que se pueden asociar a una entrega
+export const PROOF_TYPES = Object.freeze({
+  DELIVERY_RECEIPT: 'delivery_receipt',
+  RECIPIENT_SIGNATURE: 'recipient_signature',
+  PACKAGE_PHOTO: 'package_photo'
+});
+
+const MAX_FILE_SIZE_MB = 5;
+
+export const UPLOADS = Object.freeze({
+  MAX_FILE_SIZE_MB,
+  MAX_FILE_SIZE: MAX_FILE_SIZE_MB * 1024 * 1024,
+  // Tipo MIME permitido → extensiones aceptadas para ese tipo
+  ALLOWED_FILES: Object.freeze({
+    'application/pdf': Object.freeze(['.pdf']),
+    'image/jpeg': Object.freeze(['.jpg', '.jpeg']),
+    'image/png': Object.freeze(['.png'])
+  }),
+  // Nombre del campo multipart en el que se espera el archivo
+  FIELDS: Object.freeze({
+    USER_DOCUMENT: 'document',
+    DELIVERY_PROOF: 'proof'
+  }),
+  // Subcarpetas dentro de la carpeta de uploads
+  FOLDERS: Object.freeze({
+    TMP: 'tmp',
+    USER_DOCUMENTS: 'users/documents',
+    USER_LICENSES: 'users/licenses',
+    DELIVERY_PROOFS: 'deliveries/proofs'
+  })
+});
+
 export const HTTP_STATUS = Object.freeze({
   OK: 200,
   CREATED: 201,
@@ -55,6 +96,8 @@ export const HTTP_STATUS = Object.freeze({
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  PAYLOAD_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA_TYPE: 415,
   INTERNAL_SERVER_ERROR: 500,
   SERVICE_UNAVAILABLE: 503
 });

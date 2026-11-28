@@ -1,5 +1,5 @@
 import { ERRORS } from './errorDictionary.js';
-import { USER_ROLES, PRODUCT_STATUS, ORDER_STATUS, ORDER_PRIORITY, DELIVERY_STATUS, MOCKS } from '../constants/index.js';
+import { USER_ROLES, PRODUCT_STATUS, ORDER_STATUS, ORDER_PRIORITY, DELIVERY_STATUS, MOCKS, UPLOADS } from '../constants/index.js';
 
 // Error base de la aplicación: toma el status y el mensaje del diccionario.
 // Se puede pasar un mensaje más específico sin cambiar el código.
@@ -166,6 +166,55 @@ export class DeliveryCourierRequiredError extends AppError {
 export class DeliveryStatusLockedError extends AppError {
   constructor(status) {
     super('DELIVERY_STATUS_LOCKED', `La entrega está en estado "${status}" y ya no puede modificarse`);
+  }
+}
+
+// ---------- Archivos ----------
+
+const allowedExtensions = () => Object.values(UPLOADS.ALLOWED_FILES).flat().join(', ');
+
+export class FileRequiredError extends AppError {
+  constructor(field) {
+    super('FILE_REQUIRED', `Se debe enviar un archivo en el campo "${field}" (multipart/form-data)`);
+  }
+}
+
+export class InvalidFileTypeError extends AppError {
+  constructor(originalName, mimeType) {
+    super('INVALID_FILE_TYPE', `El archivo "${originalName}" (${mimeType}) no está permitido. Formatos aceptados: ${allowedExtensions()}`);
+  }
+}
+
+export class FileContentMismatchError extends AppError {
+  constructor(originalName) {
+    super('INVALID_FILE_TYPE', `El contenido del archivo "${originalName}" no corresponde a su formato declarado. Formatos aceptados: ${allowedExtensions()}`);
+  }
+}
+
+export class FileTooLargeError extends AppError {
+  constructor() {
+    super('FILE_TOO_LARGE', `El archivo supera el tamaño máximo permitido (${UPLOADS.MAX_FILE_SIZE_MB} MB)`);
+  }
+}
+
+export class UnexpectedFileFieldError extends AppError {
+  constructor(expectedField, receivedField) {
+    const message = receivedField === expectedField
+      ? `Solo se puede enviar un archivo en el campo "${expectedField}"`
+      : `El archivo se envió en el campo "${receivedField}", pero se esperaba en "${expectedField}"`;
+    super('UNEXPECTED_FILE_FIELD', message);
+  }
+}
+
+export class InvalidDocumentTypeError extends AppError {
+  constructor(documentType, allowedTypes) {
+    super('INVALID_DOCUMENT_TYPE', `El tipo de documento "${documentType}" no es válido. Valores permitidos: ${list(allowedTypes)}`);
+  }
+}
+
+export class FileSaveError extends AppError {
+  constructor(cause) {
+    super('FILE_SAVE_ERROR', undefined, { cause });
   }
 }
 

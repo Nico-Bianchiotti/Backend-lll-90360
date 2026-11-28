@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { DELIVERY_STATUS } from '../constants/index.js';
+import { DELIVERY_STATUS, PROOF_TYPES } from '../constants/index.js';
+import { createFileMetadataSchema } from './fileMetadata.schema.js';
 
 const deliverySchema = new mongoose.Schema({
   order: {
@@ -30,6 +31,11 @@ const deliverySchema = new mongoose.Schema({
   deliveredAt: {
     type: Date,
     default: null
+  },
+  // Comprobantes (solo metadatos: el archivo queda en uploads/deliveries/proofs)
+  proofs: {
+    type: [createFileMetadataSchema(PROOF_TYPES)],
+    default: []
   }
 }, {
   timestamps: true

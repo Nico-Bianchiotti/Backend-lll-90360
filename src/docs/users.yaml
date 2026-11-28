@@ -238,3 +238,121 @@ paths:
                 message: El usuario solicitado no existe
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/users/{id}/documents:
+    parameters:
+    - $ref: '#/components/parameters/IdParam'
+    post:
+      tags:
+      - Users
+      summary: Cargar un documento del usuario
+      description: |
+        Sube un documento (DNI, licencia de conducir o comprobante de domicilio) y lo asocia al usuario.
+        El archivo se guarda en el servidor (`uploads/users/documents`, o `uploads/users/licenses` si es una licencia)
+        y en la base quedan solo sus metadatos, dentro de `documents` del usuario.
+
+        - **Campo del archivo:** `document` (uno solo por solicitud).
+        - **Formatos aceptados:** PDF, JPG y PNG. **Tamaño máximo:** 5 MB.
+        - **Campo obligatorio:** `documentType` (`identity`, `driver_license` o `proof_of_address`).
+
+        Si la carga falla por cualquier motivo, el archivo recibido se borra: nunca queda un archivo sin usuario.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [document, documentType]
+              properties:
+                document:
+                  type: string
+                  format: binary
+                  description: Archivo PDF, JPG o PNG de hasta 5 MB.
+                documentType:
+                  type: string
+                  enum: [identity, driver_license, proof_of_address]
+                  description: '`identity` (DNI), `driver_license` (licencia de conducir) o `proof_of_address` (comprobante de domicilio).'
+            encoding:
+              document:
+                contentType: application/pdf, image/jpeg, image/png
+      responses:
+        '201':
+          description: Documento cargado. Devuelve los metadatos del documento y el usuario actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  message:
+                    type: string
+                    example: Documento cargado correctamente
+                  payload:
+                    type: object
+                    properties:
+                      document:
+                        $ref: '#/components/schemas/UserDocument'
+                      user:
+                        $ref: '#/components/schemas/User'
+        '400':
+          description: 'Solicitud inválida: falta el archivo (`FILE_REQUIRED`), se envió en otro campo (`UNEXPECTED_FILE_FIELD`), falta el tipo de documento (`VALIDATION_ERROR`), el tipo no existe (`INVALID_DOCUMENT_TYPE`) o el ID tiene formato inválido (`INVALID_ID`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                faltaArchivo:
+                  summary: No se envió el archivo
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: FILE_REQUIRED
+                    message: Se debe enviar un archivo en el campo "document" (multipart/form-data)
+                campoIncorrecto:
+                  summary: El archivo se envió en otro campo
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: UNEXPECTED_FILE_FIELD
+                    message: El archivo se envió en el campo "file", pero se esperaba en "document"
+                faltaTipo:
+                  summary: Falta documentType
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: VALIDATION_ERROR
+                    message: 'Se debe indicar el tipo de documento (documentType). Valores permitidos: identity, driver_license, proof_of_address'
+                tipoInvalido:
+                  summary: documentType inexistente
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_DOCUMENT_TYPE
+                    message: 'El tipo de documento "pasaporte" no es válido. Valores permitidos: identity, driver_license, proof_of_address'
+                idInvalido:
+                  summary: ID con formato inválido
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_ID
+                    message: El valor "abc" no es un ID válido para el campo "id" (se esperan 24 caracteres hexadecimales)
+        '404':
+          description: El usuario no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                statusCode: 404
+                error: USER_NOT_FOUND
+                message: El usuario solicitado no existe
+        '413':
+          $ref: '#/components/responses/FileTooLarge'
+        '415':
+          $ref: '#/components/responses/InvalidFileType'
+        '500':
+          $ref: '#/components/responses/FileUploadFailed'
+        '503':
+          $ref: '#/components/responses/DatabaseUnavailable'

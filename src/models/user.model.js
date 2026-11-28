@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { USER_ROLES } from '../constants/index.js';
+import { USER_ROLES, USER_DOCUMENT_TYPES } from '../constants/index.js';
+import { createFileMetadataSchema } from './fileMetadata.schema.js';
 
 const userSchema = new mongoose.Schema({
   firstName: {
@@ -28,13 +29,9 @@ const userSchema = new mongoose.Schema({
     enum: Object.values(USER_ROLES),
     default: USER_ROLES.USER
   },
+  // Solo metadatos: el archivo queda en uploads/users/...
   documents: {
-    type: [
-      {
-        name: { type: String },
-        reference: { type: String }
-      }
-    ],
+    type: [createFileMetadataSchema(USER_DOCUMENT_TYPES)],
     default: []
   }
 }, {
