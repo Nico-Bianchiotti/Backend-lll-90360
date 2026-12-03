@@ -7,6 +7,8 @@ postman
 # Logs generados por la aplicación (la carpeta queda en el repo gracias a .gitkeep)
 logs/*
 !logs/.gitkeep
+# Logs que generan los tests (separados de los de desarrollo)
+logs-test/
 # Archivos subidos por los usuarios (nunca van al repositorio)
 uploads/
 uploads-test/

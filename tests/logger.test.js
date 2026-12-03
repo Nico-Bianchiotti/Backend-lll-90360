@@ -9,5 +9,8 @@ describe('Logger - /api/loggerTest', () => {
     expect(payload.levels).to.deep.equal(['fatal', 'error', 'warning', 'info', 'http', 'debug']);
     expect(payload.consoleLevel).to.equal('warning'); // nivel del entorno de testing
     expect(payload.files).to.have.all.keys('errors', 'combined');
+    // Los tests escriben sus logs en logs-test/, separados de los de desarrollo (logs/)
+    expect(payload.files.errors).to.match(/^logs-test\/error-/);
+    expect(payload.files.combined).to.match(/^logs-test\/combined-/);
   });
 });

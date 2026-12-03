@@ -3,7 +3,7 @@
 // 1. Base de datos de testing: si no hay una MONGODB_URI definida en el sistema,
 //    se levanta un MongoDB en memoria. Es una base nueva y vacía en cada corrida,
 //    separada de la de desarrollo, así que nunca se tocan datos reales.
-// 2. Logger en modo testing (consola en silencio).
+// 2. Logger en modo testing: consola en silencio y archivos en logs-test/ (no en logs/).
 // 3. Hooks globales: conectar antes de todos los tests y desconectar al final.
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';

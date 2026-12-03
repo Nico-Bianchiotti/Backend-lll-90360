@@ -81,6 +81,7 @@ src/
 
 tests/                     # Suite de tests funcionales (Mocha + Chai + Supertest), un archivo por módulo
 logs/                      # Archivos de log generados (ignorados en Git, salvo .gitkeep)
+logs-test/                 # Logs que generan los tests, separados de los de desarrollo (ignorada en Git)
 uploads/                   # Archivos subidos por los usuarios (se crea al arrancar, ignorada en Git)
 ```
 
@@ -445,11 +446,11 @@ En consola los niveles se muestran con colores; en los archivos, en texto plano.
 
 El nivel depende de `NODE_ENV`, la variable validada en `src/config/env.config.js` (módulo 1):
 
-| Entorno | Consola y `combined` | Archivo de errores |
-| --- | --- | --- |
-| `development` | desde `debug` (todo) | `error` y `fatal` |
-| `test` | desde `warning` | `error` y `fatal` |
-| `production` | desde `info` (sin `debug` ni `http`) | `error` y `fatal` |
+| Entorno | Consola y `combined` | Archivo de errores | Carpeta de los archivos |
+| --- | --- | --- | --- |
+| `development` | desde `debug` (todo) | `error` y `fatal` | `logs/` |
+| `test` | desde `warning` (la consola queda en silencio) | `error` y `fatal` | `logs-test/` |
+| `production` | desde `info` (sin `debug` ni `http`) | `error` y `fatal` | `logs/` |
 
 Si la configuración es inválida (por ejemplo, falta `MONGODB_URI`), el servidor registra un `fatal` con el motivo, espera a que se escriba en el archivo y se detiene:
 
@@ -459,7 +460,7 @@ Si la configuración es inválida (por ejemplo, falta `MONGODB_URI`), el servido
 
 ### Archivos de logs y rotación
 
-Los archivos se guardan en la carpeta `logs/`, en la raíz del proyecto:
+Los archivos se guardan en la carpeta `logs/`, en la raíz del proyecto. Los tests escriben en su propia carpeta, **`logs-test/`**, así sus logs no se mezclan con los de desarrollo:
 
 | Archivo | Contenido | Rotación |
 | --- | --- | --- |
@@ -468,14 +469,17 @@ Los archivos se guardan en la carpeta `logs/`, en la raíz del proyecto:
 
 Al cambiar el día se crea un archivo nuevo, y los que superan los días de conservación se borran solos. Los archivos ocultos `.*-audit.json` los usa la librería para saber qué archivos borrar.
 
+La carpeta se elige cuando se conoce el entorno (`configureLogger` en `src/config/logger.js`), porque Winston crea el archivo del día apenas se arma el transporte. Si la configuración falla al arrancar y todavía no se sabe el entorno, el `fatal` se registra en `logs/`.
+
 ### Qué se ignora en Git
 
 ```gitignore
 logs/*
 !logs/.gitkeep
+logs-test/
 ```
 
-Los archivos generados por la aplicación no se suben al repositorio. Solo se versiona `logs/.gitkeep`, para que la carpeta exista en el repo.
+Los archivos generados por la aplicación (y por los tests) no se suben al repositorio. Solo se versiona `logs/.gitkeep`, para que la carpeta exista en el repo.
 
 ### Endpoint de prueba del logger
 
@@ -743,6 +747,32 @@ Todos responden con el formato general de la API (`{ status: "error", statusCode
 | Formato no permitido o contenido falso | `INVALID_FILE_TYPE` | 415 |
 | No se pudo guardar en el disco | `FILE_SAVE_ERROR` | 500 |
 
+### Evidencia: carga desde Swagger
+
+Carga correcta de un DNI en PDF (`201`): el archivo queda en `uploads/users/documents` con un nombre generado y el usuario devuelve sus metadatos en `documents`.
+
+![POST /api/users/{id}/documents con un PDF: 201](docs/screenshots/08-swagger-carga-documento-201.png)
+
+Intento de subir un `.txt` (`415 INVALID_FILE_TYPE`), con el formato de error de toda la API. No queda ningún archivo guardado y el intento se registra como `warning` en el log.
+
+![POST /api/users/{id}/documents con un .txt: 415](docs/screenshots/09-swagger-carga-tipo-invalido-415.png)
+
+### Cómo se cumple cada criterio de la consigna (Módulo 7)
+
+| Criterio | Dónde está | Cómo se verifica |
+| --- | --- | --- |
+| Multer con configuración centralizada (destino, nombres, tipos, tamaño, errores) | `src/config/upload.config.js` y `src/middlewares/uploadFile.js` | Los routers solo usan `uploadFile(campo)`; tests de 413, 415 y campo incorrecto |
+| Estructura de carpetas por tipo, ignorada en Git | `uploads/users/documents`, `uploads/users/licenses`, `uploads/deliveries/proofs` (`UPLOADS.FOLDERS` en `src/constants/index.js`); `uploads/` en `.gitignore` | Test "guarda la licencia en la carpeta de licencias"; `git status` no muestra archivos subidos |
+| Validaciones conectadas al sistema de errores (archivo, tipo, tamaño, campo, tipo de documento) | `src/services/files.service.js`, `src/errors/errorDictionary.js`, `src/errors/customErrors.js` | `tests/uploads.test.js`: `FILE_REQUIRED`, `INVALID_FILE_TYPE`, `FILE_TOO_LARGE`, `UNEXPECTED_FILE_FIELD`, `INVALID_DOCUMENT_TYPE` |
+| Endpoint de documentos de usuario | `POST /api/users/:id/documents` → `usersService.uploadDocument` | Test de carga correcta (201) y de usuario inexistente (404); captura de Swagger arriba |
+| Endpoint de comprobantes de una operación | `POST /api/deliveries/:id/proofs` → `deliveriesService.addProof` | Tests de comprobante (201) y de entrega inexistente (404) |
+| En la base solo metadatos | `src/models/fileMetadata.schema.js` (usado en `User.documents` y `Delivery.proofs`) | El test de carga correcta verifica que el documento guardado tenga solo esos campos |
+| Errores específicos con el formato general | Diccionario de errores + `middlewares/errorHandler.js` | Cada test de error valida `{ status, statusCode, error, message }` |
+| Logger: carga exitosa, error, tipo no permitido, comprobante asociado | `users.service.js`, `deliveries.service.js`, `upload.config.js`, `files.service.js`, `errorHandler.js` | Test "registra en el logger la carga exitosa y el intento de tipo no permitido"; tabla de [Logging](#dónde-se-registra-cada-evento) |
+| Swagger como multipart/form-data | `src/docs/users.yaml`, `src/docs/deliveries.yaml`, schemas en `components.yaml` | Test de `docs.test.js` que revisa el campo binario, los tipos permitidos y las respuestas; capturas arriba |
+| Tests funcionales (carga correcta, sin archivo, tipo inválido, entidad inexistente) | `tests/uploads.test.js` (18 tests) | `npm test` → 81 passing (captura en [Testing](#testing)) |
+| Repo sin `node_modules` ni uploads | `.gitignore` | `node_modules`, `uploads/`, `uploads-test/` y `logs-test/` están ignorados |
+
 ## Testing
 
 La API tiene una suite de **81 tests funcionales automatizados** que prueban los endpoints de punta a punta: hacen peticiones HTTP reales a la app y verifican el status, la estructura del body y el formato de error. Cubren un caso exitoso y al menos uno de error por cada endpoint, y todos los módulos documentados en Swagger (usuarios, pedidos, entregas, productos, mocks, logger y carga de archivos), incluido el `400 INVALID_ID` ante IDs con formato inválido.
@@ -764,7 +794,11 @@ npm install
 npm test
 ```
 
-No hace falta levantar el servidor, tener un `.env` ni una base de datos: `npm test` arma todo lo necesario. La primera vez, `npm install` descarga el binario de MongoDB que usa la base en memoria (unos 100 MB), por eso puede tardar un poco más.
+No hace falta levantar el servidor, tener un `.env` ni una base de datos: `npm test` arma todo lo necesario. La primera vez se descarga el binario de MongoDB que usa la base en memoria (unos 100 MB), por eso puede tardar un poco más.
+
+Resultado esperado (la suite completa en verde):
+
+![npm test: 81 passing](docs/screenshots/10-tests-81-passing.png)
 
 ### Base de datos de testing
 
@@ -791,7 +825,8 @@ El entorno de testing tiene sus propias variables, en el archivo **`.env.test`**
 | `MONGODB_URI` | *(no se define)* | La genera la base en memoria. Opcionalmente, se puede definir como variable del sistema |
 
 En el entorno de testing:
-- La consola del logger queda en silencio, para no mezclar los logs con el reporte de Mocha. Los archivos de `logs/` siguen registrando.
+- La consola del logger queda en silencio, para no mezclar los logs con el reporte de Mocha. Los archivos siguen registrando, pero en **`logs-test/`**: la carpeta `logs/` de desarrollo no se toca.
+- Los archivos subidos van a **`uploads-test/`**, que se borra antes de cada test de carga y al terminar.
 - Los endpoints de mocks están disponibles, igual que en desarrollo.
 
 ### Cómo está organizado
