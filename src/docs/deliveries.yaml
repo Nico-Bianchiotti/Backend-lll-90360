@@ -3,22 +3,77 @@ paths:
     get:
       tags:
       - Deliveries
-      summary: Listar entregas
-      description: Devuelve todas las entregas, de la más nueva a la más vieja, con los datos públicos del pedido y del repartidor.
+      summary: Listar entregas (paginado)
+      description: 'Devuelve una página de entregas, de la más nueva a la más vieja, con los datos públicos del pedido y del repartidor. Para no agrandar la respuesta, el listado no incluye `proofs` (se ven en `GET /api/deliveries/{id}`). Se puede filtrar por estado y repartidor.'
+      parameters:
+      - $ref: '#/components/parameters/PageParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - name: status
+        in: query
+        required: false
+        description: Filtra por estado de la entrega.
+        schema:
+          type: string
+          enum: [pending, assigned, in_transit, delivered, cancelled]
+      - name: courier
+        in: query
+        required: false
+        description: Filtra por repartidor (ID de 24 caracteres hexadecimales).
+        schema:
+          type: string
+          example: 652f1c2b9b1e8a0012345678
       responses:
         '200':
-          description: Lista de entregas
+          description: Una página del listado, con sus metadatos de paginación.
           content:
             application/json:
               schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessResponse'
-                - type: object
-                  properties:
-                    payload:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/Delivery'
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  payload:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Delivery'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '400':
+          description: 'Parámetros inválidos: paginación (`INVALID_PAGINATION`), estado (`INVALID_DELIVERY_STATUS`) o ID de repartidor (`INVALID_ID`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                limiteExcedido:
+                  summary: limit mayor a 50
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_PAGINATION
+                    message: 'El parámetro "limit" debe ser un número entero entre 1 y 50 (valor recibido: "500")'
+                paginaInvalida:
+                  summary: page no es un entero positivo
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_PAGINATION
+                    message: 'El parámetro "page" debe ser un número entero mayor o igual a 1 (valor recibido: "0")'
+                estadoInvalido:
+                  summary: Estado inexistente
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_DELIVERY_STATUS
+                    message: 'El estado "perdida" no es válido para una entrega. Valores permitidos: pending, assigned, in_transit, delivered, cancelled'
+                repartidorInvalido:
+                  summary: ID de repartidor con formato inválido
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_ID
+                    message: 'El valor "abc" no es un ID válido para el campo "courier" (se esperan 24 caracteres hexadecimales)'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':

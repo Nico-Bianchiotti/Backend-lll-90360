@@ -38,6 +38,10 @@ const userSchema = new mongoose.Schema({
   timestamps: true
 });
 
+// Índices para los listados: orden por fecha y filtro por rol
+userSchema.index({ createdAt: -1 });
+userSchema.index({ role: 1, createdAt: -1 });
+
 const User = mongoose.model('User', userSchema);
 
 export default User;

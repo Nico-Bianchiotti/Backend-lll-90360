@@ -3,22 +3,63 @@ paths:
     get:
       tags:
       - Users
-      summary: Listar usuarios
-      description: Devuelve todos los usuarios, del más nuevo al más viejo, sin la contraseña.
+      summary: Listar usuarios (paginado)
+      description: 'Devuelve una página de usuarios, del más nuevo al más viejo, sin la contraseña. Para no agrandar la respuesta, el listado no incluye `documents` (se ven en `GET /api/users/{id}`). Se puede filtrar por rol.'
+      parameters:
+      - $ref: '#/components/parameters/PageParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - name: role
+        in: query
+        required: false
+        description: Filtra por rol.
+        schema:
+          type: string
+          enum: [user, courier, admin]
       responses:
         '200':
-          description: Lista de usuarios
+          description: Una página del listado, con sus metadatos de paginación.
           content:
             application/json:
               schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessResponse'
-                - type: object
-                  properties:
-                    payload:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/User'
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  payload:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '400':
+          description: 'Parámetros inválidos: `page` o `limit` fuera de rango (`INVALID_PAGINATION`) o rol inexistente (`INVALID_ROLE`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                limiteExcedido:
+                  summary: limit mayor a 50
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_PAGINATION
+                    message: 'El parámetro "limit" debe ser un número entero entre 1 y 50 (valor recibido: "500")'
+                paginaInvalida:
+                  summary: page no es un entero positivo
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_PAGINATION
+                    message: 'El parámetro "page" debe ser un número entero mayor o igual a 1 (valor recibido: "0")'
+                rolInvalido:
+                  summary: Rol inexistente
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_ROLE
+                    message: 'El rol "chofer" no es válido. Valores permitidos: admin, user, courier'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdir } from 'node:fs';
+import { mkdir } from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import multer from 'multer';
@@ -22,14 +22,8 @@ export const uploadsPath = (folder) => path.posix.join(UPLOADS_DIR, folder);
 //   uploads/users/documents     documentos de usuarios (DNI, comprobante de domicilio)
 //   uploads/users/licenses      licencias de conducir
 //   uploads/deliveries/proofs   comprobantes de entrega
-// Se crean al arrancar; si alguna se borra, se vuelve a crear al recibir un archivo.
-export const ensureUploadFolders = () => {
-  Object.values(UPLOADS.FOLDERS).forEach((folder) => {
-    mkdirSync(uploadsPath(folder), { recursive: true });
-  });
-};
-
-ensureUploadFolders();
+// Se crean al arrancar el servidor (filesService.prepareStorage, de forma asíncrona);
+// si alguna se borra, se vuelve a crear al recibir un archivo.
 
 // 1. Dónde se guarda: primero en tmp. El service lo mueve a su carpeta final
 //    recién cuando la entidad existe y los datos son válidos, así nunca queda

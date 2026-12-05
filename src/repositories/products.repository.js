@@ -5,18 +5,15 @@ import { PRODUCT_STATUS } from '../constants/index.js';
 const PUBLIC_FIELDS = '-__v';
 
 class ProductsRepository {
-  async findAll() {
-    return Product.find()
-      .select(PUBLIC_FIELDS)
-      .sort({ createdAt: -1 })
-      .lean();
-  }
-
-  async findAvailable() {
-    return Product.find({ stock: { $gt: 0 }, status: PRODUCT_STATUS.AVAILABLE })
-      .select(PUBLIC_FIELDS)
-      .sort({ createdAt: -1 })
-      .lean();
+  // Una página de productos. Por defecto solo los disponibles (con stock);
+  // con onlyAvailable en false, también los agotados.
+  async paginate({ onlyAvailable = true } = {}, { skip, limit }) {
+    const filter = onlyAvailable ? { stock: { $gt: 0 }, status: PRODUCT_STATUS.AVAILABLE } : {};
+    const [docs, totalDocs] = await Promise.all([
+      Product.find(filter).select(PUBLIC_FIELDS).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      Product.countDocuments(filter)
+    ]);
+    return { docs, totalDocs };
   }
 
   async findById(id) {

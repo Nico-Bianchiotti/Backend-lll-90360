@@ -2,18 +2,28 @@ paths:
   /api/health:
     get:
       tags: [Health]
-      summary: Verificar que el servidor responde
+      summary: Health check de la API
+      description: |
+        Indica si la API está funcionando y si puede atender pedidos (conexión con MongoDB).
+        Lo usa el `HEALTHCHECK` del contenedor de Docker. Está disponible en todos los entornos y
+        **no expone información sensible**: ni la URI de la base, ni claves, ni rutas del servidor, ni versiones.
       responses:
         '200':
-          description: El servidor está funcionando
+          description: La API y la base de datos están funcionando.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: ok
-                  timestamp:
-                    type: string
-                    format: date-time
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: La API responde, pero la base de datos no está conectada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: degraded
+                service: ShipNow API
+                environment: production
+                uptime: 42
+                timestamp: '2026-12-05T15:30:00.000Z'
+                database: disconnected

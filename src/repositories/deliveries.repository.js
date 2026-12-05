@@ -4,6 +4,8 @@ import '../models/order.model.js'; // registra Order y User para poder hacer pop
 import '../models/user.model.js';
 
 const PUBLIC_FIELDS = '-__v';
+// En los listados no se envían los comprobantes (se ven en GET /api/deliveries/:id)
+const LIST_FIELDS = `${PUBLIC_FIELDS} -proofs`;
 const ORDER_PUBLIC_FIELDS = 'status priority total deliveryAddress';
 const COURIER_PUBLIC_FIELDS = 'firstName lastName email role';
 
@@ -13,13 +15,23 @@ class DeliveriesRepository {
   }
 
   // Entregas con los datos públicos del pedido y del repartidor
-  async findAll() {
-    return Delivery.find()
-      .select(PUBLIC_FIELDS)
-      .populate('order', ORDER_PUBLIC_FIELDS)
-      .populate('courier', COURIER_PUBLIC_FIELDS)
-      .sort({ createdAt: -1 })
-      .lean();
+  // Una página de entregas, con filtros opcionales por estado y repartidor
+  async paginate({ status, courier } = {}, { skip, limit }) {
+    const filter = {};
+    if (status) filter.status = status;
+    if (courier) filter.courier = courier;
+    const [docs, totalDocs] = await Promise.all([
+      Delivery.find(filter)
+        .select(LIST_FIELDS)
+        .populate('order', ORDER_PUBLIC_FIELDS)
+        .populate('courier', COURIER_PUBLIC_FIELDS)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Delivery.countDocuments(filter)
+    ]);
+    return { docs, totalDocs };
   }
 
   async findById(id) {

@@ -86,7 +86,19 @@ export const UPLOADS = Object.freeze({
     USER_DOCUMENTS: 'users/documents',
     USER_LICENSES: 'users/licenses',
     DELIVERY_PROOFS: 'deliveries/proofs'
-  })
+  }),
+  // Al arrancar se borran de tmp los archivos más viejos que esto (cargas que quedaron a medias)
+  TMP_MAX_AGE_MINUTES: 60
+});
+
+// ---------- Listados ----------
+
+// Paginación de los endpoints que devuelven listas (?page=1&limit=10).
+// Ningún listado devuelve más de MAX_LIMIT documentos por página.
+export const PAGINATION = Object.freeze({
+  DEFAULT_PAGE: 1,
+  DEFAULT_LIMIT: 10,
+  MAX_LIMIT: 50
 });
 
 export const HTTP_STATUS = Object.freeze({

@@ -1,0 +1,44 @@
+# ===== ShipNow API + MongoDB con Docker Compose (opcional) =====
+# Levanta la API y una base MongoDB propia, sin necesidad de Atlas:
+#   docker compose up --build
+# La API queda en http://localhost:8080 (Swagger en /api/docs).
+# Para usar Atlas en lugar de esta base, alcanza con el Dockerfile y "docker run --env-file" (ver README).
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    image: shipnow-api
+    init: true # reenvía las señales de apagado (docker stop) a la app
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      MONGODB_URI: mongodb://mongo:27017/shipnow
+      # Valores de prueba para correr en tu máquina; en un servidor real se definen afuera
+      SHIPPING_API_KEY: ${SHIPPING_API_KEY:-clave_local_docker}
+      SHIPPING_API_URL: ${SHIPPING_API_URL:-https://api.envios-ejemplo.com/v1}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - uploads:/app/uploads # los archivos subidos sobreviven si se borra el contenedor
+      - logs:/app/logs
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo-data:
+  uploads:
+  logs:

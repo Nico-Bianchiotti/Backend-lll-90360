@@ -1,5 +1,5 @@
 import { ERRORS } from './errorDictionary.js';
-import { USER_ROLES, PRODUCT_STATUS, ORDER_STATUS, ORDER_PRIORITY, DELIVERY_STATUS, MOCKS, UPLOADS } from '../constants/index.js';
+import { USER_ROLES, PRODUCT_STATUS, ORDER_STATUS, ORDER_PRIORITY, DELIVERY_STATUS, MOCKS, UPLOADS, PAGINATION } from '../constants/index.js';
 
 // Error base de la aplicación: toma el status y el mensaje del diccionario.
 // Se puede pasar un mensaje más específico sin cambiar el código.
@@ -52,6 +52,15 @@ export class UserNotFoundError extends AppError {
 export class EmailAlreadyRegisteredError extends AppError {
   constructor() {
     super('EMAIL_ALREADY_REGISTERED');
+  }
+}
+
+export class InvalidPaginationError extends AppError {
+  constructor(field, value) {
+    const rule = field === 'limit'
+      ? `un número entero entre 1 y ${PAGINATION.MAX_LIMIT}`
+      : 'un número entero mayor o igual a 1';
+    super('INVALID_PAGINATION', `El parámetro "${field}" debe ser ${rule} (valor recibido: "${value}")`);
   }
 }
 

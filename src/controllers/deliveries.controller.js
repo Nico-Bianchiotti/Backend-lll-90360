@@ -4,8 +4,8 @@ import { HTTP_STATUS } from '../constants/index.js';
 class DeliveriesController {
   async getAll(req, res, next) {
     try {
-      const deliveries = await deliveriesService.getAll();
-      res.status(HTTP_STATUS.OK).json({ status: 'success', payload: deliveries });
+      const { docs, pagination } = await deliveriesService.getAll(req.query);
+      res.status(HTTP_STATUS.OK).json({ status: 'success', payload: docs, pagination });
     } catch (error) {
       next(error);
     }

@@ -7,6 +7,7 @@ import {
   FileSaveError
 } from '../errors/customErrors.js';
 import { logger } from '../config/logger.js';
+import { UPLOADS } from '../constants/index.js';
 
 // Firma (primeros bytes) de cada formato permitido.
 // El tipo MIME lo declara el cliente y se puede falsear; la firma muestra el formato real.
@@ -79,6 +80,18 @@ export class FilesService {
       };
     } catch (error) {
       throw new FileSaveError(error);
+    }
+  }
+
+  // Se ejecuta al arrancar el servidor: crea las carpetas de uploads y borra de tmp
+  // los archivos que quedaron de cargas interrumpidas (por ejemplo, si el servidor se cortó).
+  // Todo es asíncrono para no bloquear el Event Loop.
+  async prepareStorage() {
+    await this.repository.ensureFolders(Object.values(UPLOADS.FOLDERS));
+    const limit = new Date(Date.now() - UPLOADS.TMP_MAX_AGE_MINUTES * 60 * 1000);
+    const removed = await this.repository.removeOlderThan(UPLOADS.FOLDERS.TMP, limit);
+    if (removed > 0) {
+      logger.info(`Se borraron ${removed} archivos temporales de cargas interrumpidas`);
     }
   }
 

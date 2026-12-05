@@ -9,6 +9,25 @@ components:
       schema:
         type: string
         example: 652f1c2b9b1e8a0012345678
+    PageParam:
+      name: page
+      in: query
+      required: false
+      description: Número de página (desde 1).
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      description: Cantidad de resultados por página (máximo 50). Si se pide más, responde 400 `INVALID_PAGINATION`.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 10
     MockQty:
       name: qty
       in: query
@@ -56,6 +75,65 @@ components:
           example: El usuario solicitado no existe
 
     # ---------- Usuarios ----------
+    Pagination:
+      type: object
+      description: Metadatos de paginación que acompañan a cada listado.
+      properties:
+        page:
+          type: integer
+          example: 2
+        limit:
+          type: integer
+          example: 10
+        totalDocs:
+          type: integer
+          description: Cantidad total de documentos que cumplen el filtro.
+          example: 23
+        totalPages:
+          type: integer
+          example: 3
+        hasPrevPage:
+          type: boolean
+          example: true
+        hasNextPage:
+          type: boolean
+          example: true
+        prevPage:
+          type: integer
+          nullable: true
+          example: 1
+        nextPage:
+          type: integer
+          nullable: true
+          example: 3
+    Health:
+      type: object
+      description: Estado de la API. No incluye datos sensibles (URIs, claves, rutas ni versiones).
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+          description: '`ok` si la API y la base responden; `degraded` si la base no está conectada.'
+          example: ok
+        service:
+          type: string
+          example: ShipNow API
+        environment:
+          type: string
+          enum: [development, test, production]
+          example: production
+        uptime:
+          type: integer
+          description: Segundos desde que arrancó el proceso.
+          example: 3605
+        timestamp:
+          type: string
+          format: date-time
+          example: '2026-12-05T15:30:00.000Z'
+        database:
+          type: string
+          enum: [connected, connecting, disconnecting, disconnected]
+          example: connected
     User:
       type: object
       description: Usuario tal como lo devuelve la API. La contraseña nunca se incluye.

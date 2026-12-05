@@ -107,8 +107,9 @@ export const enableFileLogs = (dirname = LOGS_DIR, level = LEVEL_BY_ENVIRONMENT.
 // Ajusta el logger al entorno definido en la configuración (módulo 1).
 // Se llama al arrancar, apenas se validan las variables de entorno.
 // Hasta ese momento el logger usa los valores de desarrollo.
+// Si se define LOG_LEVEL, ese nivel reemplaza al del entorno.
 export const configureLogger = (config) => {
-  const level = LEVEL_BY_ENVIRONMENT[config.nodeEnv] ?? LEVEL_BY_ENVIRONMENT.production;
+  const level = config.logLevel ?? LEVEL_BY_ENVIRONMENT[config.nodeEnv] ?? LEVEL_BY_ENVIRONMENT.production;
   consoleTransport.level = level;
   // En testing la consola queda en silencio para no mezclar logs con el reporte de Mocha
   // (los archivos siguen registrando, en logs-test/).

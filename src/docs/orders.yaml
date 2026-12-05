@@ -3,22 +3,84 @@ paths:
     get:
       tags:
       - Orders
-      summary: Listar pedidos
-      description: Devuelve todos los pedidos, del más nuevo al más viejo, con los datos públicos del usuario.
+      summary: Listar pedidos (paginado)
+      description: 'Devuelve una página de pedidos, del más nuevo al más viejo, con los datos públicos del usuario. Se puede filtrar por estado, prioridad y cliente.'
+      parameters:
+      - $ref: '#/components/parameters/PageParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - name: status
+        in: query
+        required: false
+        description: Filtra por estado del pedido.
+        schema:
+          type: string
+          enum: [created, assigned, picked_up, in_transit, delivered, cancelled]
+      - name: priority
+        in: query
+        required: false
+        description: Filtra por prioridad.
+        schema:
+          type: string
+          enum: [low, normal, high, urgent]
+      - name: user
+        in: query
+        required: false
+        description: Filtra por cliente (ID de 24 caracteres hexadecimales).
+        schema:
+          type: string
+          example: 652f1c2b9b1e8a0012345678
       responses:
         '200':
-          description: Lista de pedidos
+          description: Una página del listado, con sus metadatos de paginación.
           content:
             application/json:
               schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessResponse'
-                - type: object
-                  properties:
-                    payload:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/Order'
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  payload:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '400':
+          description: 'Parámetros inválidos: paginación (`INVALID_PAGINATION`), estado (`INVALID_ORDER_STATUS`), prioridad (`INVALID_ORDER_PRIORITY`) o ID de cliente (`INVALID_ID`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                limiteExcedido:
+                  summary: limit mayor a 50
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_PAGINATION
+                    message: 'El parámetro "limit" debe ser un número entero entre 1 y 50 (valor recibido: "500")'
+                paginaInvalida:
+                  summary: page no es un entero positivo
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_PAGINATION
+                    message: 'El parámetro "page" debe ser un número entero mayor o igual a 1 (valor recibido: "0")'
+                estadoInvalido:
+                  summary: Estado inexistente
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_ORDER_STATUS
+                    message: 'El estado "perdido" no es válido para un pedido. Valores permitidos: created, assigned, picked_up, in_transit, delivered, cancelled'
+                clienteInvalido:
+                  summary: ID de cliente con formato inválido
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_ID
+                    message: 'El valor "abc" no es un ID válido para el campo "user" (se esperan 24 caracteres hexadecimales)'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':

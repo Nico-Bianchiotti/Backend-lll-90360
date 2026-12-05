@@ -19,3 +19,22 @@ export const connectDB = async (mongoUri) => {
   logger.info('Conexión a MongoDB establecida', { database: mongoose.connection.name });
   watchConnection();
 };
+
+// Estado de la conexión, para el health check (sin exponer la URI ni datos del servidor)
+const CONNECTION_STATES = Object.freeze({
+  0: 'disconnected',
+  1: 'connected',
+  2: 'connecting',
+  3: 'disconnecting'
+});
+
+export const getDatabaseStatus = () => CONNECTION_STATES[mongoose.connection.readyState] ?? 'disconnected';
+
+// Cierra la conexión al apagar el servidor
+export const disconnectDB = async () => {
+  // Es un cierre buscado: se quitan los avisos de "se perdió la conexión"
+  mongoose.connection.removeAllListeners('disconnected');
+  mongoose.connection.removeAllListeners('reconnected');
+  await mongoose.connection.close();
+  logger.info('Conexión a MongoDB cerrada');
+};

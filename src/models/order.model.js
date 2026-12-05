@@ -57,6 +57,12 @@ const orderSchema = new mongoose.Schema({
   timestamps: true
 });
 
+// Índices para los listados: orden por fecha y filtros por estado, prioridad y cliente
+orderSchema.index({ createdAt: -1 });
+orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ priority: 1, createdAt: -1 });
+orderSchema.index({ user: 1, createdAt: -1 });
+
 const Order = mongoose.model('Order', orderSchema);
 
 export default Order;

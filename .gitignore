@@ -2,6 +2,8 @@ node_modules
 npm-debug.log*
 .DS_Store
 .env
+.env.production
+.env.*.local
 docs-clase
 postman
 # Logs generados por la aplicación (la carpeta queda en el repo gracias a .gitkeep)
@@ -12,3 +14,4 @@ logs-test/
 # Archivos subidos por los usuarios (nunca van al repositorio)
 uploads/
 uploads-test/
+coverage/

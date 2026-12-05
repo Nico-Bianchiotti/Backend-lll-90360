@@ -1,0 +1,46 @@
+# Archivos que NO entran en la imagen de Docker.
+# La imagen solo necesita package*.json y src/ (ver Dockerfile).
+
+# Dependencias: se instalan dentro de la imagen con npm ci
+node_modules
+npm-debug.log*
+
+# Variables de entorno y secretos: se pasan al contenedor al ejecutarlo
+.env
+.env.*
+
+# Control de versiones
+.git
+.gitignore
+
+# Archivos generados por la app (logs y uploads)
+logs
+logs-test
+uploads
+uploads-test
+**/*.log
+
+# Testing y cobertura
+tests
+coverage
+.nyc_output
+.mocharc.json
+
+# Temporales
+tmp
+temp
+**/*.tmp
+**/.DS_Store
+
+# Documentación y archivos del entorno de desarrollo
+docs
+README.md
+docs-clase
+postman
+.vscode
+.idea
+
+# Archivos de Docker
+Dockerfile
+.dockerignore
+docker-compose.yml

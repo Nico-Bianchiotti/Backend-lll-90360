@@ -10,6 +10,7 @@ import {
   OrderStatusLockedError
 } from '../errors/customErrors.js';
 import { assertValidId } from '../utils/validators.js';
+import { parsePagination, buildPagination, readQueryFilter } from '../utils/pagination.js';
 import { USER_ROLES, ORDER_STATUS, ORDER_PRIORITY } from '../constants/index.js';
 import { logger } from '../config/logger.js';
 
@@ -43,8 +44,23 @@ export class OrdersService {
     });
   }
 
-  async getAll() {
-    return this.ordersRepository.findAll();
+  // Listado paginado (?page, ?limit) con filtros opcionales: ?status, ?priority y ?user (ID del cliente)
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+    const status = readQueryFilter(query, 'status');
+    const priority = readQueryFilter(query, 'priority');
+    const user = readQueryFilter(query, 'user');
+
+    if (status !== undefined && !Object.values(ORDER_STATUS).includes(status)) {
+      throw new InvalidOrderStatusError(status);
+    }
+    if (priority !== undefined && !Object.values(ORDER_PRIORITY).includes(priority)) {
+      throw new InvalidOrderPriorityError(priority);
+    }
+    if (user !== undefined) assertValidId(user, 'user');
+
+    const { docs, totalDocs } = await this.ordersRepository.paginate({ status, priority, user }, pagination);
+    return { docs, pagination: buildPagination(pagination, totalDocs) };
   }
 
   async getById(id) {

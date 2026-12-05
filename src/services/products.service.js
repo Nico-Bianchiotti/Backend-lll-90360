@@ -10,6 +10,7 @@ import {
   ShippingConfigError
 } from '../errors/customErrors.js';
 import { PRODUCT_STATUS, SHIPPING_RATES } from '../constants/index.js';
+import { parsePagination, buildPagination } from '../utils/pagination.js';
 import { logger } from '../config/logger.js';
 
 export class ProductsService {
@@ -31,10 +32,12 @@ export class ProductsService {
     return normalized;
   }
 
-  async getAll({ includeOutOfStock = false } = {}) {
-    return includeOutOfStock
-      ? this.repository.findAll()
-      : this.repository.findAvailable();
+  // Listado paginado (?page, ?limit). Por defecto solo productos con stock; ?all=true incluye los agotados.
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+    const onlyAvailable = query.all !== 'true';
+    const { docs, totalDocs } = await this.repository.paginate({ onlyAvailable }, pagination);
+    return { docs, pagination: buildPagination(pagination, totalDocs) };
   }
 
   async getById(id) {
@@ -101,7 +104,8 @@ export class ProductsService {
   }
 
   calculateShippingCost(declaredValue) {
-    if (!this.config.shippingApiKey) {
+    // En producción hacen falta la API key y la URL del servicio de envíos (se validan también al arrancar)
+    if (!this.config.shippingApiKey || (this.config.isProduction && !this.config.shippingApiUrl)) {
       throw new ShippingConfigError();
     }
     if (!this.config.isProduction) {

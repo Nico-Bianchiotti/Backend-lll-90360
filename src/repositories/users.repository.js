@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import User from '../models/user.model.js';
 
 const PUBLIC_FIELDS = '-password -__v';
+// En los listados no se envían los documentos (se ven en GET /api/users/:id)
+const LIST_FIELDS = `${PUBLIC_FIELDS} -documents`;
 
 const toPublicUser = (userDocument) => {
   const user = userDocument.toObject({ versionKey: false });
@@ -10,11 +12,16 @@ const toPublicUser = (userDocument) => {
 };
 
 class UsersRepository {
-  async findAll() {
-    return User.find()
-      .select(PUBLIC_FIELDS)
-      .sort({ createdAt: -1 })
-      .lean();
+  // Una página de usuarios, opcionalmente filtrada por rol.
+  // La consulta y el conteo se hacen en paralelo.
+  async paginate({ role } = {}, { skip, limit }) {
+    const filter = {};
+    if (role) filter.role = role;
+    const [docs, totalDocs] = await Promise.all([
+      User.find(filter).select(LIST_FIELDS).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      User.countDocuments(filter)
+    ]);
+    return { docs, totalDocs };
   }
 
   async findById(id) {

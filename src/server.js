@@ -28,8 +28,9 @@ const start = async () => {
 
   configureLogger(config);
 
-  const { connectDB } = await import('./config/db.js');
+  const { connectDB, disconnectDB } = await import('./config/db.js');
   const { default: app } = await import('./app.js');
+  const { default: filesService } = await import('./services/files.service.js');
 
   try {
     await connectDB(config.mongoUri);
@@ -38,9 +39,39 @@ const start = async () => {
     return exitAfterLogging(1);
   }
 
-  app.listen(config.port, () => {
+  // Carpetas de uploads y limpieza de temporales viejos (asíncrono, no bloquea el arranque de otras tareas)
+  try {
+    await filesService.prepareStorage();
+  } catch (error) {
+    logger.error(`No se pudo preparar la carpeta de uploads (${config.uploadsDir}): ${error.message}`);
+  }
+
+  const server = app.listen(config.port, () => {
     logger.info(`Servidor ShipNow escuchando en el puerto ${config.port} (entorno: ${config.nodeEnv})`);
   });
+
+  // Apagado ordenado: Docker (docker stop) manda SIGTERM y Ctrl+C manda SIGINT.
+  // Se dejan de aceptar conexiones, se terminan las que están en curso y se cierra la base.
+  const shutdown = (signal) => {
+    logger.info(`Señal ${signal} recibida: cerrando el servidor...`);
+    // Si algo se traba, se fuerza el cierre a los 10 segundos
+    setTimeout(() => {
+      logger.error('El cierre tardó demasiado: se fuerza la salida');
+      exitAfterLogging(1);
+    }, 10000).unref();
+
+    server.close(async () => {
+      try {
+        await disconnectDB();
+      } catch (error) {
+        logger.error(`Error al cerrar la conexión con MongoDB: ${error.message}`);
+      }
+      logger.info('Servidor detenido');
+      exitAfterLogging(0);
+    });
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 };
 
 start();

@@ -1,4 +1,5 @@
 import usersRepository from '../repositories/users.repository.js';
+import { parsePagination, buildPagination, readQueryFilter } from '../utils/pagination.js';
 import filesService from './files.service.js';
 import {
   UserNotFoundError,
@@ -36,8 +37,15 @@ export class UsersService {
     }
   }
 
-  async getAll() {
-    return this.repository.findAll();
+  // Listado paginado (?page, ?limit) con filtro opcional por rol (?role=courier)
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+    const role = readQueryFilter(query, 'role');
+    if (role !== undefined && !Object.values(USER_ROLES).includes(role)) {
+      throw new InvalidRoleError(role);
+    }
+    const { docs, totalDocs } = await this.repository.paginate({ role }, pagination);
+    return { docs, pagination: buildPagination(pagination, totalDocs) };
   }
 
   async getById(id) {

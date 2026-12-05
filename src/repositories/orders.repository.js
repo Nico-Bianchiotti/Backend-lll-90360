@@ -10,12 +10,23 @@ class OrdersRepository {
     return Order.collection.collectionName;
   }
 
-  async findAll() {
-    return Order.find()
-      .select(PUBLIC_FIELDS)
-      .populate('user', USER_PUBLIC_FIELDS)
-      .sort({ createdAt: -1 })
-      .lean();
+  // Una página de pedidos, con filtros opcionales por estado, prioridad y cliente
+  async paginate({ status, priority, user } = {}, { skip, limit }) {
+    const filter = {};
+    if (status) filter.status = status;
+    if (priority) filter.priority = priority;
+    if (user) filter.user = user;
+    const [docs, totalDocs] = await Promise.all([
+      Order.find(filter)
+        .select(PUBLIC_FIELDS)
+        .populate('user', USER_PUBLIC_FIELDS)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Order.countDocuments(filter)
+    ]);
+    return { docs, totalDocs };
   }
 
   async findById(id) {

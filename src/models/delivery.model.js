@@ -41,6 +41,11 @@ const deliverySchema = new mongoose.Schema({
   timestamps: true
 });
 
+// Índices para los listados: orden por fecha y filtros por estado y repartidor
+deliverySchema.index({ createdAt: -1 });
+deliverySchema.index({ status: 1, createdAt: -1 });
+deliverySchema.index({ courier: 1, createdAt: -1 });
+
 const Delivery = mongoose.model('Delivery', deliverySchema);
 
 export default Delivery;

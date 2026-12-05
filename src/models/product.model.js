@@ -41,6 +41,10 @@ const productSchema = new mongoose.Schema({
   timestamps: true
 });
 
+// Índices para el listado: orden por fecha y filtro de productos disponibles
+productSchema.index({ createdAt: -1 });
+productSchema.index({ status: 1, stock: 1, createdAt: -1 });
+
 const Product = mongoose.model('Product', productSchema);
 
 export default Product;

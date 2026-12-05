@@ -3,9 +3,11 @@ paths:
     get:
       tags:
       - Products
-      summary: Listar productos
-      description: Por defecto devuelve solo los productos con stock. Con `all=true` incluye también los que no tienen.
+      summary: Listar productos (paginado)
+      description: 'Devuelve una página de productos, del más nuevo al más viejo. Por defecto solo los que tienen stock; con `all=true` incluye también los agotados.'
       parameters:
+      - $ref: '#/components/parameters/PageParam'
+      - $ref: '#/components/parameters/LimitParam'
       - name: all
         in: query
         required: false
@@ -15,20 +17,46 @@ paths:
           default: false
       responses:
         '200':
-          description: Lista de productos
+          description: Una página del listado, con sus metadatos de paginación.
           content:
             application/json:
               schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessResponse'
-                - type: object
-                  properties:
-                    payload:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/Product'
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  payload:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '400':
+          description: 'Parámetros de paginación inválidos (`INVALID_PAGINATION`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                limiteExcedido:
+                  summary: limit mayor a 50
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_PAGINATION
+                    message: 'El parámetro "limit" debe ser un número entero entre 1 y 50 (valor recibido: "500")'
+                paginaInvalida:
+                  summary: page no es un entero positivo
+                  value:
+                    status: error
+                    statusCode: 400
+                    error: INVALID_PAGINATION
+                    message: 'El parámetro "page" debe ser un número entero mayor o igual a 1 (valor recibido: "0")'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/DatabaseUnavailable'
     post:
       tags:
       - Products

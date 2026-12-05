@@ -15,6 +15,7 @@ import {
   DeliveryStatusLockedError
 } from '../errors/customErrors.js';
 import { assertValidId } from '../utils/validators.js';
+import { parsePagination, buildPagination, readQueryFilter } from '../utils/pagination.js';
 import { USER_ROLES, DELIVERY_STATUS, PROOF_TYPES, UPLOADS } from '../constants/index.js';
 import { logger } from '../config/logger.js';
 
@@ -56,8 +57,19 @@ export class DeliveriesService {
     }
   }
 
-  async getAll() {
-    return this.deliveriesRepository.findAll();
+  // Listado paginado (?page, ?limit) con filtros opcionales: ?status y ?courier (ID del repartidor)
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+    const status = readQueryFilter(query, 'status');
+    const courier = readQueryFilter(query, 'courier');
+
+    if (status !== undefined && !Object.values(DELIVERY_STATUS).includes(status)) {
+      throw new InvalidDeliveryStatusError(status);
+    }
+    if (courier !== undefined) assertValidId(courier, 'courier');
+
+    const { docs, totalDocs } = await this.deliveriesRepository.paginate({ status, courier }, pagination);
+    return { docs, pagination: buildPagination(pagination, totalDocs) };
   }
 
   async getById(id) {

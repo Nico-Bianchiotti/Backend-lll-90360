@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, open } from 'node:fs/promises';
+import { mkdir, rename, rm, open, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { uploadsPath } from '../config/upload.config.js';
 
@@ -27,6 +27,28 @@ class FilesRepository {
     } finally {
       await handle.close();
     }
+  }
+
+  // Crea las subcarpetas de uploads que falten
+  async ensureFolders(folders) {
+    await Promise.all(folders.map((folder) => mkdir(uploadsPath(folder), { recursive: true })));
+  }
+
+  // Borra de una subcarpeta los archivos modificados antes de cierto momento.
+  // Devuelve cuántos se borraron.
+  async removeOlderThan(folder, date) {
+    const dir = uploadsPath(folder);
+    const names = await readdir(dir);
+    let removed = 0;
+    for (const name of names) {
+      const filePath = path.posix.join(dir, name);
+      const info = await stat(filePath);
+      if (info.isFile() && info.mtime < date) {
+        await rm(filePath, { force: true });
+        removed += 1;
+      }
+    }
+    return removed;
   }
 
   // Borra un archivo; si ya no existe, no hace nada

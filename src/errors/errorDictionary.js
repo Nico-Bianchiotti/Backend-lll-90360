@@ -9,6 +9,7 @@ export const ERRORS = Object.freeze({
   VALIDATION_ERROR: { statusCode: HTTP_STATUS.BAD_REQUEST, message: 'Los datos enviados no son válidos' },
   INVALID_JSON: { statusCode: HTTP_STATUS.BAD_REQUEST, message: 'El body no es un JSON válido' },
   INVALID_ID: { statusCode: HTTP_STATUS.BAD_REQUEST, message: 'El ID indicado no tiene un formato válido' },
+  INVALID_PAGINATION: { statusCode: HTTP_STATUS.BAD_REQUEST, message: 'Los parámetros de paginación no son válidos' },
   ROUTE_NOT_FOUND: { statusCode: HTTP_STATUS.NOT_FOUND, message: 'La ruta solicitada no existe' },
   DUPLICATE_KEY: { statusCode: HTTP_STATUS.CONFLICT, message: 'Ya existe un registro con esos datos' },
   DATABASE_UNAVAILABLE: { statusCode: HTTP_STATUS.SERVICE_UNAVAILABLE, message: 'La base de datos no está disponible en este momento. Intentá de nuevo más tarde' },
